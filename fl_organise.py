@@ -1,5 +1,10 @@
 from pathlib import Path
 import shutil
+import string
+
+#folder for anything that needs checking by hand
+QUARANTINE = "Manual-Review"
+
 #--try optimize (14/08/26)
 #Get Target Directory
 #-prompt using input wraped in pathlib
@@ -33,43 +38,94 @@ def dir_scan(fl_dir):
     dir_size = len(dir_list) 
     print(f"{dir_size} Files Found")
 
+#Move without overwriting
+#-if the name is free in target folder, move it there
+#-if taken, move to quarantine, never rename or replace
+def safe_move(file, target_folder, fl_dir):
+    quarantine = fl_dir / QUARANTINE
+    if not (target_folder/file.name).exists():
+        print(f"Moving {file.name} to {target_folder}")
+        shutil.move(file, target_folder/file.name)
+    elif not (quarantine/file.name).exists():
+        print(f"{file.name} alr exists in {target_folder.name}, moving to quarantine")
+        quarantine.mkdir(exist_ok = True)
+        shutil.move(file, quarantine/file.name)
+    else:
+        #taken in both places so don't touch it
+        print(f"{file.name} alr in quarantine too, left where it is")
+
+#Clean name for comparing only, real file name never changes
+#-swap punctuation for spaces so Face!!!! and Face! both become Face
+#-keep # because F and F# are different keys
+def clean_name(stem):
+    cleaned = ""
+    for char in stem:
+        if char in string.punctuation and char != "#":
+            cleaned += " "
+        else:
+            cleaned += char
+    #split + join gets rid of extra spaces
+    cleaned = " ".join(cleaned.split())
+    #if name was only punctuation (e.g. !!!) use original
+    if cleaned == "":
+        return stem
+    return cleaned
+
 #Create and Move Project
 #-for each file.flp check if directory matching file.stem exists
 def mk_dir(fl_dir):
-    for flp_file in fl_dir.glob("*.flp"):
+    for flp_file in list(fl_dir.glob("*.flp")):
         target_folder = fl_dir / flp_file.stem
         if not target_folder.is_dir():
             #- if not create using mkdir and move flp inside
             print(f"{flp_file.stem} Folder not found, Creating missing folder")
             target_folder.mkdir(exist_ok = True) # double check folder doesn't exist b4 making it
-            shutil.move(flp_file, target_folder/flp_file.name)
+            safe_move(flp_file, target_folder, fl_dir)
         else:
             print(f"{flp_file.stem} Folder alr exists")
+            safe_move(flp_file, target_folder, fl_dir)
 
 #Move exported audio
 #-look for mp3 or wav in root folder, move matching exports into new project folder
+#-exact name wins, if none then compare without punctuation
 def file_move(fl_dir):
-    file_types = ("*.mp3", "*.wav")
-    for flp_file in fl_dir.glob("*.flp"):
-        target_folder = fl_dir / flp_file.stem
-        for ext in file_types:
-            for audio_file in fl_dir.glob(f"{flp_file.stem}*{ext}"):
+    file_types = (".mp3", ".wav")
+    for ext in file_types:
+        for audio_file in list(fl_dir.glob(f"*{ext}")):
+            #sets so 2 flps in the same folder only count once
+            exact = set()
+            close = set()
+            for flp_file in fl_dir.glob("*/*.flp"):
+                #quarantine isn't a project
+                if flp_file.parent.name == QUARANTINE:
+                    continue
                 if audio_file.stem == flp_file.stem:
-                    print(f"Moving {audio_file.name} to {target_folder}")
-                    shutil.move(audio_file, target_folder/audio_file.name)
+                    exact.add(flp_file.parent)
+                elif clean_name(audio_file.stem) == clean_name(flp_file.stem):
+                    close.add(flp_file.parent)
+            #if exact is empty use close
+            matching = exact or close
+            if len(matching) == 1:
+                safe_move(audio_file, matching.pop(), fl_dir)
+            else:
+                #0 = no project, 2+ = can't tell which one
+                print(f"{audio_file.name} matched {len(matching)} projects, left where it is")
 
 #Copy Related audio
 def copy_audio(fl_dir): # what would i need to feed into this?
-    #defire path for unsorted quarantine
-    quarantine = Path(fl_dir/"Manual-Review")
-    #loop through recoridngs + get st_mtime modification time of recordings
-    #fl_dir.glob("*/*.flp") as it's directly 1 folder in
+#defire path for unsorted quarantine
+    quarantine = Path(fl_dir/QUARANTINE)
+#loop through recoridngs + get st_mtime modification time of recordings
+#fl_dir.glob("*/*.flp") as it's directly 1 folder in
     for audio in fl_dir.glob("*/Audio/*.mp3"):
-        #modification time
+    #modification time
         mod_time = audio.stat().st_mtime
         matching = []
-        #loop through flp files + get st_mtime of flp files
+    #loop through flp files + get st_mtime of flp files
         for flps in fl_dir.glob("*/*.flp"):
+            #quarantine isn't a project
+            if flps.parent.name == QUARANTINE:
+                continue
             flp_time = flps.stat().st_mtime
             #86400 = 24hrs
             time_diff = abs(mod_time - flp_time)
@@ -87,12 +143,13 @@ def copy_audio(fl_dir): # what would i need to feed into this?
                 #convert mod time to date string
                 #make sub dir in quarantine with date string as name
                 print(f"Moving {audio.name} to quarantine")
-    #how many flps modified
-    #if 1 make new audio subfolder in flp folder
-    #if >2 or 0 move to quarantine
-    #use shutil.copy2() to save metadata
+#how many flps modified
+#if 1 make new audio subfolder in flp folder
+#if >2 or 0 move to quarantine
+#use shutil.copy2() to save metadata
 fl_dir = dir_finder()
 dir_scan(fl_dir)
 mk_dir(fl_dir)
 file_move(fl_dir)
-#copy_audio(fl_dir)
+copy_audio(fl_dir)
+print("Organization Complete!")
