@@ -1,6 +1,7 @@
 from pathlib import Path
 import shutil
 import string
+from datetime import datetime
 
 #folder for anything that needs checking by hand
 QUARANTINE = "Manual-Review"
@@ -108,44 +109,54 @@ def file_move(fl_dir):
             matching = exact or close
             if len(matching) == 1:
                 safe_move(audio_file, matching.pop(), fl_dir)
-            else:
+            elif len(matching) > 1:
                 #0 = no project, 2+ = can't tell which one
                 print(f"{audio_file.name} matched {len(matching)} projects, moving to quarantine")
                 quarantine.mkdir(exist_ok = True)
                 safe_move(audio_file, quarantine, fl_dir)
+            else: 
+                print(f"{audio_file.name} didn't match any projects, left in root folder")
 
 #Copy Related audio
+
 def copy_audio(fl_dir): # what would i need to feed into this?
 #defire path for unsorted quarantine
     quarantine = Path(fl_dir/QUARANTINE)
+    file_types = (".mp3", ".wav")
 #loop through recoridngs + get st_mtime modification time of recordings
 #fl_dir.glob("*/*.flp") as it's directly 1 folder in
-    for audio in fl_dir.glob("*/Audio/*.mp3"):
-    #modification time
-        mod_time = audio.stat().st_mtime
-        matching = []
-    #loop through flp files + get st_mtime of flp files
-        for flps in fl_dir.glob("*/*.flp"):
-            #quarantine isn't a project
-            if flps.parent.name == QUARANTINE:
-                continue
-            flp_time = flps.stat().st_mtime
-            #86400 = 24hrs
-            time_diff = abs(mod_time - flp_time)
-            if time_diff < 86400:
-                matching.append(flps)
-        if len(matching) == 1:
-            #copy audio to flp folder
-            audio_folder = matching[0].parent / "Audio"
-            audio_folder.mkdir(exist_ok = True)
-            shutil.copy2(audio, audio_folder/audio.name)
-        else:
-            #move to quarantine
-            flp_date_groups = []
-            for flp in matching:
-                #convert mod time to date string
-                #make sub dir in quarantine with date string as name
-                print(f"Moving {audio.name} to quarantine")
+    for ext in file_types:
+        for audio_file in list(fl_dir.glob(f"*{ext}")):
+        #modification time windows st_cttime is creation time
+            created = datetime.fromtimestamp(audio_file.stat().st_ctime).date()
+            matching = []
+        #loop through flp files + get st_mtime of flp files
+            for flps in fl_dir.glob("*/*.flp"):
+                #quarantine isn't a project
+                if flps.parent.name == QUARANTINE:
+                    continue
+                edited = datetime.fromtimestamp(flps.stat().st_mtime).date()
+                if created == edited:
+                    matching.append(flps)
+            if len(matching) == 1:
+                #copy audio to flp folder
+                audio_folder = matching[0].parent / "Audio"
+                audio_folder.mkdir(exist_ok = True)
+                target = audio_folder / audio_file.name
+                if not target.exists():
+                    print(f"Copying {audio_file.name} to {audio_folder}")
+                    shutil.copy2(audio_file, target)
+                    audio_file.unlink() #delete original after copy
+                else:
+                    print(f"{audio_file.name} already exists in {audio_folder}, moving to quarantine")
+                    quarantine.mkdir(exist_ok = True)
+                    safe_move(audio_file, quarantine, fl_dir)
+            else:
+                #move to quarantine
+                print(f"{audio_file.name} matched {len(matching)} projects by date, moving to quarantine")
+                quarantine.mkdir(exist_ok = True)
+                safe_move(audio_file, quarantine, fl_dir)
+
 #how many flps modified
 #if 1 make new audio subfolder in flp folder
 #if >2 or 0 move to quarantine
