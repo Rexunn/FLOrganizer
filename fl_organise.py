@@ -90,6 +90,7 @@ def mk_dir(fl_dir):
 #-exact name wins, if none then compare without punctuation
 def file_move(fl_dir):
     file_types = (".mp3", ".wav")
+    quarantine = fl_dir / QUARANTINE
     for ext in file_types:
         for audio_file in list(fl_dir.glob(f"*{ext}")):
             #sets so 2 flps in the same folder only count once
@@ -109,7 +110,9 @@ def file_move(fl_dir):
                 safe_move(audio_file, matching.pop(), fl_dir)
             else:
                 #0 = no project, 2+ = can't tell which one
-                print(f"{audio_file.name} matched {len(matching)} projects, left where it is")
+                print(f"{audio_file.name} matched {len(matching)} projects, moving to quarantine")
+                quarantine.mkdir(exist_ok = True)
+                safe_move(audio_file, quarantine, fl_dir)
 
 #Copy Related audio
 def copy_audio(fl_dir): # what would i need to feed into this?
