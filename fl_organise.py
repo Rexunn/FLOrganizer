@@ -15,6 +15,9 @@ def dir_finder():
     while not found:
         #define fl_dir as a path
         fl_dir = Path(input("Input desired directory: "))
+        if fl_dir == Path(""):
+            print("Error: Invalid directory path")
+            continue
         if (fl_dir).is_dir() == True:
             print ("Directory Found!")
             confirm = input (F'Are you sure {fl_dir} is the right directory? (Y/N)')
@@ -81,7 +84,10 @@ def mk_dir(fl_dir):
             #- if not create using mkdir and move flp inside
             print(f"{flp_file.stem} Folder not found, Creating missing folder")
             target_folder.mkdir(exist_ok = True) # double check folder doesn't exist b4 making it
-            safe_move(flp_file, target_folder, fl_dir)
+            try:
+                safe_move(flp_file, target_folder, fl_dir)
+                except OSError as e:
+                    print(f"Error occurred while moving {flp_file.name}: {e}")
         else:
             print(f"{flp_file.stem} Folder alr exists")
             safe_move(flp_file, target_folder, fl_dir)
@@ -108,7 +114,10 @@ def file_move(fl_dir):
             #if exact is empty use close
             matching = exact or close
             if len(matching) == 1:
-                safe_move(audio_file, matching.pop(), fl_dir)
+                try:
+                    safe_move(audio_file, matching.pop(), fl_dir)
+                except OSError as e:
+                    print(f"Error occurred while moving {audio_file.name}: {e}")
             elif len(matching) > 1:
                 #0 = no project, 2+ = can't tell which one
                 print(f"{audio_file.name} matched {len(matching)} projects, moving to quarantine")
@@ -117,8 +126,8 @@ def file_move(fl_dir):
             else: 
                 print(f"{audio_file.name} didn't match any projects, left in root folder")
 
-#Copy Related audio
-
+#Copy Related audio removed for now, could be useful later
+"""
 def copy_audio(fl_dir): # what would i need to feed into this?
 #defire path for unsorted quarantine
     quarantine = Path(fl_dir/QUARANTINE)
@@ -156,7 +165,7 @@ def copy_audio(fl_dir): # what would i need to feed into this?
                 print(f"{audio_file.name} matched {len(matching)} projects by date, moving to quarantine")
                 quarantine.mkdir(exist_ok = True)
                 safe_move(audio_file, quarantine, fl_dir)
-
+"""
 #how many flps modified
 #if 1 make new audio subfolder in flp folder
 #if >2 or 0 move to quarantine
@@ -165,5 +174,5 @@ fl_dir = dir_finder()
 dir_scan(fl_dir)
 mk_dir(fl_dir)
 file_move(fl_dir)
-copy_audio(fl_dir)
+#copy_audio(fl_dir)
 print("Organization Complete!")
