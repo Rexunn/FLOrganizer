@@ -1,65 +1,85 @@
-# FL Organise (`fl_organise.py`)
+# FL Organiser
 
-A zero-dependency Python CLI utility that sorts loose FL Studio (`.flp`) project files and matching audio exports (`.mp3`, `.wav`) into structured project folders—using a quarantine directory and non-destructive move rules so ambiguous files are never silently overwritten.
+A command-line tool that tidies a messy FL Studio folder. It puts each `.flp` in its own project folder, along with the `.wav` and `.mp3` exports that match its name.
 
-## Why I Built It
+You see the full plan before anything moves. If you say no, nothing changes.
 
-Music production folders accumulate ungrouped `.flp` files, bounces, and scratch recordings quickly. Manual cleanup is tedious and error-prone, so I wrote this script to automate folder creation, stem/key-aware export matching, and fallback date-based audio routing while keeping human review in the loop.
+> **Back up your folder first.** Moving audio can break other projects that use it as a sample. There is no undo.
 
-## Features
+## Example
 
-- **Interactive target verification:** Prompts for a directory path, confirms it exists, and asks for explicit `Y/N` confirmation before touching files.
-- **Root-level project scaffolding:** Scans top-level `*.flp` files, creates a matching folder per project stem, and moves each project file safely.
-- **Key-preserving name matching:** Normalizes punctuation for comparison while preserving `#` (so keys like `F#` are not collapsed into `F`), matching exact stems first before falling back to cleaned names.
-- **Date-based audio fallback:** Attempts to pair remaining root `.mp3`/`.wav` files by comparing audio creation time (`st_ctime`) against project modification time (`st_mtime`), copying metadata with `shutil.copy2` into `<Project>/Audio/` before removing the root copy.
-- **Safe moves & quarantine (`Manual-Review`):** Never overwrites existing files; collisions and ambiguous multi-project matches are routed to `Manual-Review` for inspection.
+Before:
 
-## Tech Stack
+```
+My Beats/
+    Face!.flp
+    Face!.wav
+    Face!!!!.wav
+    untitled.wav
+```
 
-- **Language:** Python 3 (Standard Library only: `pathlib`, `shutil`, `string`, `datetime`)
+After:
 
-## Usage
+```
+My Beats/
+    Face!/
+        Face!.flp
+        Face!.wav
+        Face!!!!.wav
+    untitled.wav
+```
 
-1. Clone or download the repository containing `fl_organise.py`.
-2. Run the script from your terminal:
+## Requirements
 
-   ```bash
+- Python 3.9 or newer
+- No other packages
+
+## How to use it
+
+1. Close FL Studio, so none of your files are in use.
+2. Open a terminal in the folder that contains `fl_organise.py`.
+3. Run:
+
+   ```
    python fl_organise.py
    ```
 
-3. Enter the target FL Studio projects directory and confirm with `Y`.
+4. Enter the path to your FL Studio folder, without quotes, and confirm it.
+5. Check the plan, then type `y` to move the files. Any other answer cancels.
 
-### Resulting Folder Structure
+The plan looks like this:
 
-```text
-Projects/
-├── Track Name/
-│   ├── Track Name.flp
-│   ├── Track Name.wav
-│   └── Audio/
-│       └── scratch_take.mp3
-└── Manual-Review/
-    └── ambiguous_bounce.mp3
+```
+Face!/
+  Face!.flp
+  Face!.wav
+  Face!!!!.wav
+Proceed with these moves? (Y/N)
 ```
 
-## How It Works
+## How it sorts
 
-| Stage | Function | Behavior |
-| :--- | :--- | :--- |
-| 1. Target check | `dir_finder()` | Validates directory existence and user confirmation. |
-| 2. Inventory | `dir_scan()` | Prints root-level `.flp` filenames and total count. |
-| 3. Folder setup | `mk_dir()` | Creates `<stem>/` folders and moves `.flp` files via `safe_move()`. |
-| 4. Export routing | `file_move()` | Matches `.mp3`/`.wav` files to project folders (exact stem, then `clean_name()`); sends multi-matches to `Manual-Review`. |
-| 5. Audio fallback | `copy_audio()` | Matches remaining audio by date to a single modified `.flp`, copies into `Audio/`, and deletes the root copy; otherwise quarantines. |
+| File | What happens |
+|---|---|
+| `.flp` | Moves into a folder with the same name |
+| Audio with the same name as a project | Moves into that project's folder |
+| Audio that only differs by punctuation, such as `Face!!!!.wav` and `Face!.flp` | Moves into that project's folder |
+| Audio that could belong to more than one project | Moves to `Manual-Review` |
+| A file whose name is already taken in the project folder | Moves to `Manual-Review` |
+| A file whose name is also taken in `Manual-Review` | Stays where it is |
+| Audio that matches no project | Stays where it is |
 
-## Caveats & Limitations
+- Files are never renamed or overwritten.
+- `#` is not ignored, because `Pad F` and `Pad F#` are different keys.
+- If one file can't be moved, the tool reports it and carries on with the rest.
 
-- **No dry-run / preview mode:** Confirming `Y` after `dir_finder()` immediately treats the chosen path as the root directory and executes moves and deletions with no preview step. Test on a copy or back up important sessions first.
-- **Platform timestamp behavior:** `copy_audio()` compares `st_ctime` against `st_mtime`, which behaves differently across Windows and Unix-like filesystems.
-- **Execution model:** Top-level calls run immediately on execution without a `main()` / `if __name__ == "__main__":` guard.
+## Limits
 
-## Future Improvements
+- It only sorts files directly inside the folder you choose, not files in subfolders.
+- It only handles `.flp`, `.wav` and `.mp3`.
+- It matches by name only. It doesn't check which samples a project uses.
+- An existing folder only counts as a project if it has the same name as the `.flp` inside it.
 
-- Add a dry-run preview (printing planned moves, copies, and quarantines before applying changes) plus `--dry-run` and `--path` CLI flags via `argparse`.
-- Wrap execution in `if __name__ == "__main__":` and extract an OOP/config layer for easier unit testing.
-- Log all moves and quarantine reasons to a timestamped JSON/CSV report.
+## Planned
+
+- Check each project for missing samples and write a note listing them.
