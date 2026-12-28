@@ -262,7 +262,7 @@ def do_moves(plan):
         try:
             #make folder before move
             target.parent.mkdir(exist_ok = True)
-            if target.parent.exists():
+            if target.exists():
                 print(f"{file.name} already exists in {target.parent}, skipping move")
                 continue
             shutil.move(file, target)
@@ -286,8 +286,7 @@ draft_audio(fl_dir, plan)
 if show_draft(plan) == True:
     do_moves(plan)
     print("Complete!")
-else:
-    print("Cancelled, no files were moved.")
+
 
 
 
