@@ -32,12 +32,14 @@ def dir_finder():
     return fl_dir
 
 #Scan for FLPs
-#-go over flp files only in root directory (non recursive, so binary search??)
+#-go over flp files in every subfolder 
 def dir_scan(fl_dir):
     print("---Unorganized .flp files found--")
     dir_list = list(fl_dir.glob("*.flp"))
     for flp_file in fl_dir.glob("*.flp"):
         #.name gives name+ file type, .stem gives name wihtout file type
+        if not flp_file.parent.name == flp_file.stem:
+            continue
         print(flp_file.name)
     dir_size = len(dir_list) 
     print(f"{dir_size} Files Found")
@@ -86,8 +88,8 @@ def mk_dir(fl_dir):
             target_folder.mkdir(exist_ok = True) # double check folder doesn't exist b4 making it
             try:
                 safe_move(flp_file, target_folder, fl_dir)
-                except OSError as e:
-                    print(f"Error occurred while moving {flp_file.name}: {e}")
+            except OSError as e:
+                print(f"Error occurred while moving {flp_file.name}: {e}")
         else:
             print(f"{flp_file.stem} Folder alr exists")
             safe_move(flp_file, target_folder, fl_dir)
@@ -122,9 +124,81 @@ def file_move(fl_dir):
                 #0 = no project, 2+ = can't tell which one
                 print(f"{audio_file.name} matched {len(matching)} projects, moving to quarantine")
                 quarantine.mkdir(exist_ok = True)
-                safe_move(audio_file, quarantine, fl_dir)
+                try:
+                    safe_move(audio_file, quarantine, fl_dir)
+                except OSError as e:
+                    print(f"Error occurred while moving {audio_file.name}: {e}")
             else: 
                 print(f"{audio_file.name} didn't match any projects, left in root folder")
+
+
+
+
+
+#FLP folder draft
+#decides where flp goes no moves
+
+def draft_flps(fl_dir):
+    #make a list of (file, destination) pairs
+    plan = []
+    for flp_file in fl_dir.glob("*.flp"):
+        target = fl_dir/flp_file.stem/flp_file.name #folder named after flp then file name
+        if target.exists():
+            target = fl_dir/QUARANTINE/flp_file.name
+            if target.exists():
+                print(f"{flp_file.name} already exists in {fl_dir/QUARANTINE}, left in root folder")
+                continue
+        plan.append((flp_file, target))
+    return plan
+
+#Plan audio moves
+#-decides where each mp3 and wav goes, touches nothing
+#-adds to the flp plan so 1 list holds every move
+def draft_audio(fl_dir, plan):
+    file_types = (".mp3", ".wav")
+    #make a list of every project as (name, folder) pairs
+    projects = []
+    #projects that alr have a folder, only counts if folder name matches flp name
+    for flp_file in fl_dir.glob("*/*.flp"):
+        if flp_file.parent.name == flp_file.stem:
+            projects.append((flp_file.stem, flp_file.parent))
+    #projects that will get a folder from the flp plan
+    for flp_file, target in plan:
+        if target.parent.name != QUARANTINE:
+            projects.append((target.stem, target.parent))
+
+    for ext in file_types:
+        for audio_file in fl_dir.glob(f"*{ext}"):
+            #exact name wins, if none then compare without punctuation
+            exact = set()
+            close = set()
+            for name, folder in projects:
+                if audio_file.stem == name:
+                    exact.add(folder)
+                elif clean_name(audio_file.stem) == clean_name(name):
+                    close.add(folder)
+            #if exact is empty use close
+            matching = exact or close
+            if len(matching) == 0:
+                print(f"{audio_file.name} didn't match any projects, left in root folder")
+                continue
+            quarantine_target = fl_dir/QUARANTINE/audio_file.name
+            if len(matching) == 1:
+                target = matching.pop()/audio_file.name
+                if target.exists():
+                    target = quarantine_target
+            else:
+                #2+ = can't tell which project
+                target = quarantine_target
+            if target.exists():
+                print(f"{audio_file.name} already exists in {fl_dir/QUARANTINE}, left in root folder")
+                continue
+            plan.append((audio_file, target))
+    return plan
+
+def show_draft(fl_dir, plan): ##for each folder in plan, print its name then files going into it, indented
+    for folder in plan:
+        print(f"Folder: {folder}")
 
 #Copy Related audio removed for now, could be useful later
 """
@@ -176,3 +250,17 @@ mk_dir(fl_dir)
 file_move(fl_dir)
 #copy_audio(fl_dir)
 print("Organization Complete!")
+
+
+"""
+Testing Notes:
+Remove-Item test_run -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item test_master test_run -Recurse
+"test_run", "y" | python fl_organise.py
+Get-ChildItem test_run -Recurse -File -Name
+
+Delete old test run
+Make instance for new run
+Test run
+View children to ensure they mvoed correctly
+"""
