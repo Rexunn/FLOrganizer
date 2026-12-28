@@ -77,7 +77,7 @@ def clean_name(stem):
         return stem
     return cleaned
 
-#Create and Move Project
+"""#Create and Move Project
 #-for each file.flp check if directory matching file.stem exists
 def mk_dir(fl_dir):
     for flp_file in list(fl_dir.glob("*.flp")):
@@ -132,7 +132,7 @@ def file_move(fl_dir):
                 print(f"{audio_file.name} didn't match any projects, left in root folder")
 
 
-
+"""
 
 
 #FLP folder draft
@@ -196,9 +196,24 @@ def draft_audio(fl_dir, plan):
             plan.append((audio_file, target))
     return plan
 
-def show_draft(fl_dir, plan): ##for each folder in plan, print its name then files going into it, indented
-    for folder in plan:
-        print(f"Folder: {folder}")
+def show_draft(plan): ##for each folder in plan, print its name then files going into it, indented
+    folders = {}
+    for file, target in plan:
+        name = target.parent.name
+        if name not in folders:
+            folders[name] = [] #add first file in folder
+        folders[name].append(file.name)
+    for name, files in folders.items():
+        print(f"{name}/")
+        for file in files:
+            print(f"  {file}")
+    confirm = input("Proceed with these moves? (Y/N) ")
+    if confirm and confirm[0].lower() == "y":
+        return True
+    else:
+        print(f"Cancelled, no files were moved")
+        return False
+
 
 #Copy Related audio removed for now, could be useful later
 """
@@ -240,16 +255,40 @@ def copy_audio(fl_dir): # what would i need to feed into this?
                 quarantine.mkdir(exist_ok = True)
                 safe_move(audio_file, quarantine, fl_dir)
 """
+
+def do_moves(plan):
+    moved = 0 
+    for file, target in plan:
+        try:
+            #make folder before move
+            target.parent.mkdir(exist_ok = True)
+            if target.parent.exists():
+                print(f"{file.name} already exists in {target.parent}, skipping move")
+                continue
+            shutil.move(file, target)
+            moved += 1
+        except OSError as e:
+            print(f"Error occurred while moving {file.name}: {e}")
+    print(f"{moved} of {len(plan)} files moved successfully.")
+
+
 #how many flps modified
 #if 1 make new audio subfolder in flp folder
 #if >2 or 0 move to quarantine
 #use shutil.copy2() to save metadata
 fl_dir = dir_finder()
 dir_scan(fl_dir)
-mk_dir(fl_dir)
-file_move(fl_dir)
+#mk_dir(fl_dir)
+#file_move(fl_dir)
 #copy_audio(fl_dir)
-print("Organization Complete!")
+draft__flps(fl_dir)
+draft_audio(fl_dir, plan)
+if show_draft(plan) == True:
+    do_moves(plan)
+    print("Complete!")
+else:
+    print("Cancelled, no files were moved.")
+
 
 
 """
