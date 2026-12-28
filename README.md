@@ -4,7 +4,7 @@ A command-line tool that tidies a messy FL Studio folder. It puts each `.flp` in
 
 You see the full plan before anything moves. If you say no, nothing changes.
 
-> **Back up your folder first.** Moving audio can break other projects that use it as a sample. There is no undo.
+> **Back up your folder first.** Moving audio can break other projects that use it as a sample. There is no undo. Ensure all your flps and audio files are in one folder before use
 
 ## Example
 
