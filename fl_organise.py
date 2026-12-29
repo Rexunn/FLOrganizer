@@ -1,7 +1,7 @@
 from pathlib import Path
 import shutil
-import string
-from datetime import datetime
+
+
 
 #folder for anything that needs checking by hand
 QUARANTINE = "Manual-Review"
@@ -41,21 +41,7 @@ def dir_scan(fl_dir):
         print(flp.name)
     print(f"{len(dir_list)} Files Found")
 
-#Move without overwriting
-#-if the name is free in target folder, move it there
-#-if taken, move to quarantine, never rename or replace
-def safe_move(file, target_folder, fl_dir):
-    quarantine = fl_dir / QUARANTINE
-    if not (target_folder/file.name).exists():
-        print(f"Moving {file.name} to {target_folder}")
-        shutil.move(file, target_folder/file.name)
-    elif not (quarantine/file.name).exists():
-        print(f"{file.name} alr exists in {target_folder.name}, moving to quarantine")
-        quarantine.mkdir(exist_ok = True)
-        shutil.move(file, quarantine/file.name)
-    else:
-        #taken in both places so don't touch it
-        print(f"{file.name} alr in quarantine too, left where it is")
+
 
 #Clean name for comparing only, real file name never changes
 #-swap punctuation for spaces so Face!!!! and Face! both become Face
